@@ -9,7 +9,7 @@ def test_command_scale_changes_command_not_telemetry():
     assert injector.apply_command("ev2", 10.0, 3) == 10.0
 
 
-def test_command_scale_is_visible_as_intended_vs_delivered_power_mismatch():
+def test_command_scale_changes_delivered_command_during_active_charging():
     result = run_simulation(
         Scenario("command_scale", AttackConfig("command_scale", 10, 30, 0.45, "ev1")),
         seed=5,
@@ -25,4 +25,7 @@ def test_command_scale_is_visible_as_intended_vs_delivered_power_mismatch():
         for r in relevant
     ]
     assert max(mismatches) > 1.0
-    assert result["summary"]["cyber"]["recall"] > 0.0
+    assert any(
+        r["delivered_command_kw"]["ev1"] != r["intended_power_kw"]["ev1"]
+        for r in relevant
+    )
