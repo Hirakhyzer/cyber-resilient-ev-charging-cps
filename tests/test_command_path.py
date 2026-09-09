@@ -11,13 +11,18 @@ def test_command_scale_changes_command_not_telemetry():
 
 def test_command_scale_is_visible_as_intended_vs_delivered_power_mismatch():
     result = run_simulation(
-        Scenario("command_scale", AttackConfig("command_scale", 35, 65, 0.45, "ev1")),
+        Scenario("command_scale", AttackConfig("command_scale", 10, 30, 0.45, "ev1")),
         seed=5,
     )
-    active = [r for r in result["logs"] if 35 <= r["step"] <= 65]
+    active = [r for r in result["logs"] if 10 <= r["step"] <= 30]
+    relevant = [
+        r for r in active
+        if "ev1" in r["intended_power_kw"] and abs(r["intended_power_kw"]["ev1"]) > 1e-9
+    ]
+    assert relevant, "the command-scaling benchmark must overlap an active EV1 charging command"
     mismatches = [
         abs(r["intended_power_kw"]["ev1"] - r["delivered_command_kw"]["ev1"])
-        for r in active
+        for r in relevant
     ]
     assert max(mismatches) > 1.0
     assert result["summary"]["cyber"]["recall"] > 0.0
