@@ -1,0 +1,23 @@
+from evcps.cyber.attacks import AttackConfig, SyntheticAttackInjector
+from evcps.simulation import Scenario, run_simulation
+
+
+def test_command_scale_changes_command_not_telemetry():
+    injector = SyntheticAttackInjector(AttackConfig("command_scale", 2, 4, 0.5, "ev1"))
+    assert injector.apply_command("ev1", 10.0, 1) == 10.0
+    assert injector.apply_command("ev1", 10.0, 3) == 5.0
+    assert injector.apply_command("ev2", 10.0, 3) == 10.0
+
+
+def test_command_scale_is_visible_as_intended_vs_delivered_power_mismatch():
+    result = run_simulation(
+        Scenario("command_scale", AttackConfig("command_scale", 35, 65, 0.45, "ev1")),
+        seed=5,
+    )
+    active = [r for r in result["logs"] if 35 <= r["step"] <= 65]
+    mismatches = [
+        abs(r["intended_power_kw"]["ev1"] - r["delivered_command_kw"]["ev1"])
+        for r in active
+    ]
+    assert max(mismatches) > 1.0
+    assert result["summary"]["cyber"]["recall"] > 0.0
