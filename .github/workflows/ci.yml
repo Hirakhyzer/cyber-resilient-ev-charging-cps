@@ -14,3 +14,9 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: pip install -e '.[dev]'
       - run: pytest -q
+      - name: Run deterministic demo
+        if: matrix.python-version == '3.12'
+        run: python scripts/run_demo.py
+      - name: Run deterministic benchmark scenarios
+        if: matrix.python-version == '3.12'
+        run: python scripts/run_scenarios.py
