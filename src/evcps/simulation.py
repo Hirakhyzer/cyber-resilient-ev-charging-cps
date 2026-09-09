@@ -83,7 +83,16 @@ def run_simulation(scenario: Scenario, steps: int = 120, dt_h: float = 1/12, see
                 if ev.battery.max_discharge_kw > 0 and ev.soc > 0.55:
                     allocations[ev_id] = -min(3.0, ev.battery.max_discharge_kw)
         allocations = apply_trust_derating(allocations, latest_trust)
-        applied = hub.apply_allocations(allocations, dt_h)
+
+        # Preserve the controller's intended command separately from the simulated
+        # command path. This makes command-path manipulation a physical/control
+        # effect rather than a telemetry rewrite.
+        intended_allocations = dict(allocations)
+        delivered_commands = {
+            ev_id: injector.apply_command(ev_id, command_kw, step)
+            for ev_id, command_kw in intended_allocations.items()
+        }
+        applied = hub.apply_allocations(delivered_commands, dt_h)
         station_power = sum(applied.values())
         station_power_hist.append(station_power)
         solar_hist.append(solar_kw)
@@ -108,8 +117,8 @@ def run_simulation(scenario: Scenario, steps: int = 120, dt_h: float = 1/12, see
         for packet in received:
             fr = freshness.score(packet, step)
             twin_soc = twin_state.soc.get(packet.source, packet.soc)
-            commanded = applied.get(packet.source, 0.0)
-            det = detector.evaluate(packet, twin_soc, commanded, station_power, fr)
+            intended_command = intended_allocations.get(packet.source, 0.0)
+            det = detector.evaluate(packet, twin_soc, intended_command, station_power, fr)
             step_scores.append(det.score)
             step_alarm = step_alarm or det.alarm
             t = trust.update(packet.source, det.score)
@@ -134,6 +143,9 @@ def run_simulation(scenario: Scenario, steps: int = 120, dt_h: float = 1/12, see
             "trust": dict(latest_trust),
             "diagnoses": diagnoses,
             "reconstructed_soc": reconstructed,
+            "intended_power_kw": dict(intended_allocations),
+            "delivered_command_kw": dict(delivered_commands),
+            "applied_power_kw": dict(applied),
             "soc": {k: ev.soc for k, ev in evs.items()},
         })
 
