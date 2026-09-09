@@ -84,9 +84,6 @@ def run_simulation(scenario: Scenario, steps: int = 120, dt_h: float = 1/12, see
                     allocations[ev_id] = -min(3.0, ev.battery.max_discharge_kw)
         allocations = apply_trust_derating(allocations, latest_trust)
 
-        # Preserve the controller's intended command separately from the simulated
-        # command path. This makes command-path manipulation a physical/control
-        # effect rather than a telemetry rewrite.
         intended_allocations = dict(allocations)
         delivered_commands = {
             ev_id: injector.apply_command(ev_id, command_kw, step)
@@ -183,7 +180,7 @@ def benchmark_scenarios() -> list[Scenario]:
         Scenario("sensor_freeze", AttackConfig("freeze", 35, 65, target="ev3")),
         Scenario("packet_loss", loss_prob=0.25),
         Scenario("high_latency", delay_steps=3, jitter_steps=2),
-        Scenario("command_scale", AttackConfig("command_scale", 35, 65, 0.45, "ev1")),
+        Scenario("command_scale", AttackConfig("command_scale", 10, 30, 0.45, "ev1")),
         Scenario("charger_fault", charger_fault_step=45),
         Scenario("attack_plus_fault", AttackConfig("soc_bias", 35, 65, 0.20, "ev2"), charger_fault_step=48),
         Scenario("attack_during_v2g", AttackConfig("power_bias", 45, 70, 6.0, "ev4"), v2g_event=(40, 75)),
